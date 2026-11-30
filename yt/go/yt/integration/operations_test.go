@@ -84,6 +84,7 @@ func TestOperation(t *testing.T) {
 func init() {
 	// Register jobs for Vanilla operation tests
 	mapreduce.Register(&simpleVanillaJob{})
+	mapreduce.Register(&statisticsJob{})
 }
 
 type simpleVanillaJob struct {
@@ -92,6 +93,42 @@ type simpleVanillaJob struct {
 
 func (j *simpleVanillaJob) Do(ctx mapreduce.JobContext, in mapreduce.Reader, out []mapreduce.Writer) error {
 	return nil
+}
+
+type statisticsJob struct {
+	mapreduce.Untyped
+}
+
+func (*statisticsJob) Do(ctx mapreduce.JobContext, _ mapreduce.Reader, _ []mapreduce.Writer) error {
+	return mapreduce.WriteStatistics(ctx, map[string]int64{"rows_skipped": 7})
+}
+
+func TestOperationJobStatistics(t *testing.T) {
+	t.Parallel()
+
+	env := yttest.New(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+
+	operation := spec.Vanilla().AddVanillaTask("statistics", 2)
+	op, err := env.MR.Vanilla(operation, map[string]mapreduce.Job{"statistics": &statisticsJob{}})
+	require.NoError(t, err)
+	require.NoError(t, op.Wait())
+
+	status, err := env.YT.GetOperation(ctx, op.ID(), &yt.GetOperationOptions{Attributes: []string{"progress"}})
+	require.NoError(t, err)
+	statistics, err := status.JobStatistics("custom", "rows_skipped")
+	require.NoError(t, err)
+
+	var sum, count int64
+	for _, statistic := range statistics {
+		if statistic.Tags.JobState == yt.JobCompleted {
+			sum += statistic.Summary.Sum
+			count += statistic.Summary.Count
+		}
+	}
+	require.EqualValues(t, 14, sum)
+	require.EqualValues(t, 2, count)
 }
 
 // setSpecParameter sets a parameter on UserScript by field name using reflection.

@@ -16,6 +16,8 @@ import (
 	"go.ytsaurus.tech/yt/go/yson"
 )
 
+const jobStatisticsFD = 5
+
 func (c *jobContext) initPipes(nOutputPipes int) error {
 	c.in = os.Stdin
 
@@ -41,6 +43,11 @@ func (c *jobContext) initPipes(nOutputPipes int) error {
 		}
 
 		c.out = append(c.out, pipe)
+	}
+
+	// Jobs without a statistics pipe can still use the usual table outputs.
+	if _, _, errno := syscall.Syscall(syscall.SYS_FCNTL, jobStatisticsFD, syscall.F_GETFD, 0); errno == 0 {
+		c.statistics = os.NewFile(jobStatisticsFD, "yt-job-statistics")
 	}
 
 	return nil

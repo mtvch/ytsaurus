@@ -19,6 +19,7 @@ SRCS(
     reader.go
     reduce_reader.go
     registry.go
+    statistics.go
     tableswitch.go
     writer.go
 )
@@ -46,6 +47,7 @@ GO_TEST_SRCS(
     prepare_test.go
     reader_test.go
     reduce_reader_test.go
+    statistics_test.go
 )
 
 GO_XTEST_SRCS(mapreduce_test.go)
